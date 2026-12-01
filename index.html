@@ -1314,26 +1314,33 @@ function aggiornaControlli() {
     const prima = td.classList.contains('warn') || td.classList.contains('rosso') ? td.dataset.msg : '';
     td.classList.remove('rosso'); td.classList.add('warn'); td.dataset.msg = prima && prima !== a.msg ? prima + ' · ' + a.msg : a.msg;
   });
-  // totali
+  aggiornaTotaliFoot();
+  if (L.tipo === 'A') { const lm = lineaMancante(key, CUR), pl = $('linea').closest('.pill'); pl.classList.toggle('neg', lm); pl.title = lm ? 'Obbligatoria: c\'è materia prima inserita' : ''; }
+  if (L.tipo === 'A') { const res = residuoA(rr); $('res-val').textContent = fmtKg2(res) + ' kg'; $('pill-res').classList.toggle('neg', res < -0.0001); }
+  const dt = $('data-testata'); if (dt) dt.textContent = dataTestata(key, CUR) || '—';
+  renderTabs();
+}
+const rigaTrovata = (r, q) => !q || (rigaUsata(r) && Object.values(r).some(v => String(v === true ? 'piatti' : v).toLowerCase().includes(q)));
+function aggiornaTotaliFoot() {                      // totali in fondo: se la ricerca è attiva, solo le righe visualizzate
+  const key = PAGE, sh = $('sheet'); if (!sh || !CUR) return;
+  const q = (SEARCH[key] || '').trim().toLowerCase(), rr = CUR.dati[key].righe.filter(r => rigaTrovata(r, q));
   sh.querySelectorAll('tfoot td[data-tot]').forEach(td => {
     const k = td.dataset.tot;
     if (k === 'rim') { const s = rr.reduce((a, r) => a + (rimanente(key, r) || 0), 0); td.textContent = fmtKg2(s); }
     else if (k === 'forme') td.textContent = sommaCol(rr, k) || '';
     else td.textContent = fmtKg2(sommaCol(rr, k));
   });
-  if (L.tipo === 'A') { const lm = lineaMancante(key, CUR), pl = $('linea').closest('.pill'); pl.classList.toggle('neg', lm); pl.title = lm ? 'Obbligatoria: c\'è materia prima inserita' : ''; }
-  if (L.tipo === 'A') { const res = residuoA(rr); $('res-val').textContent = fmtKg2(res) + ' kg'; $('pill-res').classList.toggle('neg', res < -0.0001); }
-  const dt = $('data-testata'); if (dt) dt.textContent = dataTestata(key, CUR) || '—';
-  renderTabs();
+  const l = sh.querySelector('tfoot td.lbl'); if (l) { l.textContent = q ? 'Tot.*' : 'Tot.'; l.title = q ? 'La ricerca è attiva: i totali sono solo delle righe visualizzate' : ''; }
 }
 function applicaRicerca() {
   const key = PAGE, q = (SEARCH[key] || '').trim().toLowerCase(), rr = CUR.dati[key].righe; let n = 0;
   $('sheet').querySelectorAll('tbody tr').forEach(tr => {
     const r = rr[+tr.dataset.i];
-    const ok = !q || (rigaUsata(r) && Object.values(r).some(v => String(v === true ? 'piatti' : v).toLowerCase().includes(q)));
+    const ok = rigaTrovata(r, q);
     tr.classList.toggle('hide', !ok); if (ok && q) n++;
   });
-  $('cerca-info').textContent = q ? n + (n === 1 ? ' riga trovata' : ' righe trovate') : '';
+  aggiornaTotaliFoot();
+  $('cerca-info').textContent = q ? n + (n === 1 ? ' riga trovata' : ' righe trovate') + ' · i totali in fondo (Tot.*) sono solo di queste righe' : '';
 }
 
 async function mostraBozze(box) {
