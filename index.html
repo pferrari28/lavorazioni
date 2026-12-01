@@ -32,6 +32,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Barlow","Segoe 
 .side-foot button:hover{border-color:var(--amber);color:var(--amber);}
 .demo-badge{background:var(--amber);color:#1C2630;border-radius:6px;padding:6px 9px;font-weight:600;line-height:1.3;}
 
+
 .main-area{flex:1 1 auto;min-width:0;padding:0 24px 60px;}
 .daybar{position:sticky;top:0;z-index:20;background:var(--bg);padding:14px 0 12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:16px;}
 .daybar label{font-weight:600;}
@@ -325,8 +326,8 @@ const PF_KEYS = ['rif', 'marchio', 'stag', 'pezzi', 'pesoPF', 'sfridi', 'cat3', 
 const NUM_T = new Set(['int', 'kg', 'mese', 'anno']);
 
 // ---------- formati ----------
-const fmtKg = n => (n == null || n === '' || isNaN(n)) ? '' : Number(n).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
-const fmtKg2 = n => Number(n || 0).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
+const fmtKg = n => (n == null || n === '' || isNaN(n)) ? '' : Number(n).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 3, useGrouping: 'always' });
+const fmtKg2 = n => Number(n || 0).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 3, useGrouping: 'always' });
 const isoOggi = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const isoToIt = iso => iso ? iso.slice(8, 10) + '-' + iso.slice(5, 7) + '-' + iso.slice(0, 4) : '';
 const meseKey = iso => iso.slice(0, 7);
@@ -1234,6 +1235,7 @@ document.addEventListener('mouseup', () => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && (SEL.on || SEL.keep.size || document.querySelector('#sheet.selmode, #sheet td.sel'))) azzeraSelezione(); });
 
+
 function onClickCella(e) {
   const td = e.target.closest('td.chk'); if (!td) return;
   const r = CUR.dati[PAGE].righe[+td.dataset.i];
@@ -1612,7 +1614,7 @@ function esportaCerca() {
     const cols = colRiep(k);
     const righe = [cols.map(c => c[1])].concat(rows.map(r => cols.map(([f]) => {
       const v = r[f]; if (f === 'data') return isoToIt(v); if (f === 'piatti') return v ? 'X' : '';
-      return typeof v === 'number' ? (['mese', 'anno', 'n', 'forme', 'stag', 'pezzi'].includes(f) ? v : Math.round(v * 100) / 100) : (v ?? '');
+      return typeof v === 'number' ? (['mese', 'anno', 'n', 'forme', 'stag', 'pezzi'].includes(f) ? v : Math.round(v * 1000) / 1000) : (v ?? '');
     })));
     return { nome: LAV[k].xls, righe, grassetto: [0], interi: cols.map(([f], i) => f === 'anno' ? i : -1).filter(i => i >= 0), larghezze: cols.map(([f]) => f === 'marchio' ? 32 : f === 'data' ? 12 : 11) };
   });
@@ -2051,7 +2053,7 @@ function esportaRiepilogoRighe() {
     const cols = colRiep(k), rows = filtraRiep(righeRiepilogo(k, g));
     const righe = [cols.map(c => c[1])].concat(rows.map(r => cols.map(([f]) => {
       const v = r[f]; if (f === 'data') return isoToIt(v); if (f === 'piatti') return v ? 'X' : '';
-      return typeof v === 'number' ? (f === 'mese' || f === 'anno' || f === 'n' || f === 'forme' || f === 'stag' || f === 'pezzi' ? v : Math.round(v * 100) / 100) : (v ?? '');
+      return typeof v === 'number' ? (f === 'mese' || f === 'anno' || f === 'n' || f === 'forme' || f === 'stag' || f === 'pezzi' ? v : Math.round(v * 1000) / 1000) : (v ?? '');
     })));
     return { nome: LAV[k].xls, righe, grassetto: [0], interi: cols.map(([f], i) => f === 'anno' ? i : -1).filter(i => i >= 0), larghezze: cols.map(([f]) => f === 'marchio' ? 32 : f === 'data' ? 12 : 11) };
   });
