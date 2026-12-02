@@ -250,11 +250,11 @@ const GIORNI = ['dom','lun','mar','mer','gio','ven','sab'];
 
 // ---------- definizione delle lavorazioni ----------
 const LAV = {
-  grattugiato: { nome: 'Grattugiato', xls: 'GRATTUGIATO', tipo: 'A', righe: 50, piatti: true,  sheet: 'xl/worksheets/sheet1.xml', tpl: 100 },
-  scaglie:     { nome: 'Scaglie',     xls: 'SCAGLIE',     tipo: 'A', righe: 30, piatti: false, sheet: 'xl/worksheets/sheet2.xml', tpl: 30 },
-  cubetti:     { nome: 'Cubetti',     xls: 'CUBETTI',     tipo: 'A', righe: 10, piatti: false, sheet: 'xl/worksheets/sheet3.xml', tpl: 10 },
-  scrostatura: { nome: 'Scrostatura', xls: 'SCROSTATURA', tipo: 'B', righe: 10, cat3: true,  sheet: 'xl/worksheets/sheet4.xml', tpl: 10 },
-  spiattatura: { nome: 'Spiattatura', xls: 'SPIATTATURA', tipo: 'B', righe: 20, cat3: false, sheet: 'xl/worksheets/sheet5.xml', tpl: 30 },
+  grattugiato: { nome: 'Grattugiato', xls: 'GRATTUGIATO', tipo: 'A', righe: 60, piatti: true,  sheet: 'xl/worksheets/sheet1.xml', tpl: 100 },
+  scaglie:     { nome: 'Scaglie',     xls: 'SCAGLIE',     tipo: 'A', righe: 50, piatti: false, sheet: 'xl/worksheets/sheet2.xml', tpl: 30 },
+  cubetti:     { nome: 'Cubetti',     xls: 'CUBETTI',     tipo: 'A', righe: 15, piatti: false, sheet: 'xl/worksheets/sheet3.xml', tpl: 10 },
+  scrostatura: { nome: 'Scrostatura', xls: 'SCROSTATURA', tipo: 'B', righe: 20, cat3: true,  sheet: 'xl/worksheets/sheet4.xml', tpl: 10 },
+  spiattatura: { nome: 'Spiattatura', xls: 'SPIATTATURA', tipo: 'B', righe: 30, cat3: false, sheet: 'xl/worksheets/sheet5.xml', tpl: 30 },
 };
 const KEYS = Object.keys(LAV);   // le 5 schede di base
 // schede aggiuntive nella stessa giornata (grattugiato_2, scaglie_2, cubetti_3…): stessa struttura della scheda di base
@@ -1041,6 +1041,11 @@ function renderLav() {
   if ($('add-scheda')) $('add-scheda').addEventListener('click', () => aggiungiScheda(baseDi(key)));
   if ($('del-scheda')) $('del-scheda').addEventListener('click', () => eliminaScheda(key));
   if ($('linea')) $('linea').addEventListener('change', e => { D.linea = e.target.value.trim().toUpperCase().replace(/\s+/g, ''); e.target.value = D.linea; segnaModifica(); aggiornaControlli(); });
+  // scheda ancora vuota: il cursore parte dalla linea di produzione (grattugiato, scaglie, cubetti) o dal primo lotto (scrostatura, spiattatura)
+  if (!D.linea && !D.righe.some(rigaUsata)) {
+    const t = L.tipo === 'A' ? $('linea') : document.querySelector('#sheet td[data-i="0"][data-f="lotto"] input');
+    setTimeout(() => { try { if (t && PAGE === key && !(document.activeElement && document.activeElement.matches('#sheet input, #linea'))) t.focus(); } catch (e) {} }, 0);
+  }
 }
 function rigaHTML(key, cols, r, i) {
   return `<tr data-i="${i}"><td class="n">${i + 1}</td>` + cols.map(c => {
