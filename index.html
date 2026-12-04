@@ -1925,6 +1925,10 @@ function compilaFoglio(k, D, iso) {
     out.push(`<row r="${r}"${R.attrs}>${celle.join('')}</row>`);
   }
   xml = xml.replace(/<sheetData>[\s\S]*<\/sheetData>/, '<sheetData>' + out.join('') + '</sheetData>');
+  if (L.tipo === 'A') {                                        // colonna T (note: croste/briciole/piatti + testo): larga quanto serve per leggere tutto
+    let mx = 0; D.righe.forEach(x => { const t = valoriExcel(k, x || {}, iso).T; if (t && t.s) mx = Math.max(mx, t.s.length); });
+    if (mx) xml = xml.replace(/<col min="20" max="20" width="([\d.]+)"/, (m, w) => `<col min="20" max="20" width="${Math.min(90, Math.max(+w, Math.ceil(mx * 1.1) + 2))}"`);
+  }
   const fine = ultimo + (L.tipo === 'A' ? 1 : 0);
   xml = xml.replace(/<dimension ref="A1:([A-Z]+)\d+"\/>/, (m, a) => `<dimension ref="A1:${a}${fine}"/>`);
   xml = xml.replace(/<xm:sqref>C9:C\d+<\/xm:sqref>/, `<xm:sqref>C9:C${fine}</xm:sqref>`);
