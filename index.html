@@ -281,7 +281,7 @@ function colonne(key) {
   const L = LAV[key];
   if (L.tipo === 'A') {
     const c = [];
-    if (L.piatti) c.push({ k: 'piatti', l: 'Piatti', t: 'chk', g: 'mp' });
+    if (L.piatti) c.push({ k: 'piatti', l: 'Croste / Briciole / Piatti', t: 'tpf', g: 'mp' });
     c.push(
       { k: 'lotto', l: 'Lotto', t: 'lotto', g: 'mp', w: 92 },
       { k: 'matr', l: 'Matricola', t: 'matr', g: 'mp', w: 78 },
@@ -379,6 +379,7 @@ function normalizza(t, raw) {
     case 'matr': return s.toUpperCase().replace(/\s+/g, ' ');
     case 'data': return parseGiornoMese(s) || s;
     case 'orig': { const g = parseGiornoMese(s); if (g) return g; return s.toUpperCase().replace(/\s+/g, ''); }
+    case 'tpf': { const c = s[0].toUpperCase(); return 'CBP'.includes(c) ? c : ''; }    // C croste · B briciole · P piatti
     case 'rif': return s.replace(/\s+/g, '').replace(/[–—]/g, '-');
     default: return s;
   }
@@ -386,8 +387,11 @@ function normalizza(t, raw) {
 function mostra(t, v) {
   if (vuoto(v)) return '';
   if (t === 'kg') return typeof v === 'number' ? fmtKg(v) : v;
+  if (t === 'tpf') return v === true ? 'P' : String(v);          // vecchie giornate: solo "piatti" = P
   return String(v);
 }
+const TPF_NOME = { C: 'CROSTE', B: 'BRICIOLE', P: 'PIATTI' };
+const nomeTPF = v => v === true ? 'PIATTI' : (TPF_NOME[v] || '');
 
 // ---------- stato ----------
 let CUR = null;            // giornata aperta: { data, dati: {key: {linea, righe:[]}}, salvata, dirty }
@@ -1052,7 +1056,7 @@ function rigaHTML(key, cols, r, i) {
     if (c.sep) return '<td class="sepcol"></td>';
     if (c.calc) return `<td class="calc" data-i="${i}" data-f="${c.calc}"></td>`;
     if (c.t === 'chk') return `<td class="chk ${c.g}" data-i="${i}" data-f="${c.k}" title="Clicca per segnare i piatti">${r[c.k] ? 'X' : ''}</td>`;
-    const cls = [c.g, NUM_T.has(c.t) ? 'r' : '', ['mese', 'anno', 'data', 'rif', 'orig'].includes(c.t) ? 'c' : '', ['lotto', 'matr'].includes(c.t) ? 'up' : ''].join(' ');
+    const cls = [c.g, NUM_T.has(c.t) ? 'r' : '', ['mese', 'anno', 'data', 'rif', 'orig', 'tpf'].includes(c.t) ? 'c' : '', ['lotto', 'matr', 'tpf'].includes(c.t) ? 'up' : ''].join(' ');
     const mode = (c.t === 'int' || c.t === 'mese' || c.t === 'anno') ? ' inputmode="numeric"' : c.t === 'kg' ? ' inputmode="decimal"' : '';
     return `<td class="${cls}" data-i="${i}" data-f="${c.k}"><input data-t="${c.t}" value="${esc(mostra(c.t, r[c.k]))}"${mode} autocomplete="off" spellcheck="false"></td>`;
   }).join('') + '</tr>';
@@ -1325,7 +1329,7 @@ function aggiornaControlli() {
   const dt = $('data-testata'); if (dt) dt.textContent = dataTestata(key, CUR) || '—';
   renderTabs();
 }
-const rigaTrovata = (r, q) => !q || (rigaUsata(r) && Object.values(r).some(v => String(v === true ? 'piatti' : v).toLowerCase().includes(q)));
+const rigaTrovata = (r, q) => !q || (rigaUsata(r) && Object.entries(r).some(([f, v]) => String(f === 'piatti' ? nomeTPF(v) : v).toLowerCase().includes(q)));
 function aggiornaTotaliFoot() {                      // totali in fondo: se la ricerca è attiva, solo le righe visualizzate
   const key = PAGE, sh = $('sheet'); if (!sh || !CUR) return;
   const q = (SEARCH[key] || '').trim().toLowerCase(), rr = CUR.dati[key].righe.filter(r => rigaTrovata(r, q));
@@ -1515,7 +1519,7 @@ async function importaBackup(file) {
 }
 
 // ---------- riepilogo ----------
-const COL_RIEP_A = [['data', 'Giornata'], ['scheda', 'Sch.'], ['n', 'N°'], ['piatti', 'Piatti'], ['lotto', 'Lotto'], ['matr', 'Matricola'], ['mese', 'Mese'], ['anno', 'Anno'], ['forme', 'Forme'], ['peso', 'Peso kg'], ['orig', 'Origine sfrido'], ['pesoOrig', 'Peso kg'], ['rif', 'Rif. MP'], ['marchio', 'Marchio / codice / formato'], ['stag', 'Stag.'], ['pezzi', 'Pz/cart.'], ['lottoPF', 'Lotto PF'], ['pesoPF', 'Prodotto finito kg'], ['sfridi', 'Sfridi kg'], ['cat3', 'Cat. 3 kg'], ['note', 'Note'], ['linea', 'Linea']];
+const COL_RIEP_A = [['data', 'Giornata'], ['scheda', 'Sch.'], ['n', 'N°'], ['piatti', 'C/B/P'], ['lotto', 'Lotto'], ['matr', 'Matricola'], ['mese', 'Mese'], ['anno', 'Anno'], ['forme', 'Forme'], ['peso', 'Peso kg'], ['orig', 'Origine sfrido'], ['pesoOrig', 'Peso kg'], ['rif', 'Rif. MP'], ['marchio', 'Marchio / codice / formato'], ['stag', 'Stag.'], ['pezzi', 'Pz/cart.'], ['lottoPF', 'Lotto PF'], ['pesoPF', 'Prodotto finito kg'], ['sfridi', 'Sfridi kg'], ['cat3', 'Cat. 3 kg'], ['note', 'Note'], ['linea', 'Linea']];
 const COL_RIEP_B = [['data', 'Giornata'], ['n', 'N°'], ['lotto', 'Lotto'], ['matr', 'Matricola'], ['mese', 'Mese'], ['anno', 'Anno'], ['forme', 'Forme'], ['peso', 'Peso kg'], ['media', 'Media kg/forma'], ['lottoPF', 'Lotto PF'], ['pesoPF', 'Prodotto finito kg'], ['sfridi', 'Sfridi kg'], ['cat3', 'Cat. 3 kg'], ['rim', 'Rimanente kg']];
 const KG_COLS = new Set(['peso', 'pesoOrig', 'pesoPF', 'sfridi', 'cat3', 'rim', 'media']);
 function colRiep(k) { const c = LAV[k].tipo === 'A' ? COL_RIEP_A : COL_RIEP_B; return c.filter(([f]) => !(f === 'piatti' && !LAV[k].piatti) && !(f === 'cat3' && LAV[k].tipo === 'B' && !LAV[k].cat3)); }
@@ -1547,7 +1551,7 @@ async function datiPeriodo(mk) {
 }
 function cellaRiep(f, v) {
   if (f === 'data') return isoToIt(v);
-  if (f === 'piatti') return v ? 'X' : '';
+  if (f === 'piatti') return nomeTPF(v) ? nomeTPF(v)[0] : '';
   if (KG_COLS.has(f)) return v === '' || v == null ? '' : (f === 'media' ? Number(v).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : fmtKg2(v));
   return v == null ? '' : String(v);
 }
@@ -1625,7 +1629,7 @@ function esportaCerca() {
   const fogli = ris.map(({ k, rows }) => {
     const cols = colRiep(k);
     const righe = [cols.map(c => c[1])].concat(rows.map(r => cols.map(([f]) => {
-      const v = r[f]; if (f === 'data') return isoToIt(v); if (f === 'piatti') return v ? 'X' : '';
+      const v = r[f]; if (f === 'data') return isoToIt(v); if (f === 'piatti') return nomeTPF(v) ? nomeTPF(v)[0] : '';
       return typeof v === 'number' ? (['mese', 'anno', 'n', 'forme', 'stag', 'pezzi'].includes(f) ? v : Math.round(v * 1000) / 1000) : (v ?? '');
     })));
     return { nome: LAV[k].xls, righe, grassetto: [0], interi: cols.map(([f], i) => f === 'anno' ? i : -1).filter(i => i >= 0), larghezze: cols.map(([f]) => f === 'marchio' ? 32 : f === 'data' ? 12 : 11) };
@@ -1634,7 +1638,7 @@ function esportaCerca() {
 }
 function filtraRiep(rows) {
   const q = RIEP.q.trim().toLowerCase(); if (!q) return rows;
-  return rows.filter(r => Object.entries(r).some(([f, v]) => String(f === 'data' ? isoToIt(v) : v === true ? 'piatti' : v).toLowerCase().includes(q)));
+  return rows.filter(r => Object.entries(r).some(([f, v]) => String(f === 'data' ? isoToIt(v) : f === 'piatti' ? nomeTPF(v) : v).toLowerCase().includes(q)));
 }
 const VUOTE = '(vuote)';
 const valFiltro = (f, v) => { const t = cellaRiep(f, v); return t === '' ? VUOTE : t; };
@@ -1859,7 +1863,7 @@ function valoriExcel(k, r, iso) {
     if (!vuoto(r.pesoPF)) v.Q = N(r.pesoPF);
     if (!vuoto(r.sfridi)) v.R = N(r.sfridi);
     if (!vuoto(r.cat3)) v.S = N(r.cat3);
-    const note = [r.piatti ? 'PIATTI' : '', r.note || ''].filter(Boolean).join(' ');
+    const note = [nomeTPF(r.piatti), r.note || ''].filter(Boolean).join(' ');
     if (note) v.T = S(note);
   } else {
     if (haLottoPF(k, r)) v.K = data(lottoGiornata(iso));
@@ -2064,7 +2068,7 @@ function esportaRiepilogoRighe() {
   const fogli = KEYS.map(k => {
     const cols = colRiep(k), rows = filtraRiep(righeRiepilogo(k, g));
     const righe = [cols.map(c => c[1])].concat(rows.map(r => cols.map(([f]) => {
-      const v = r[f]; if (f === 'data') return isoToIt(v); if (f === 'piatti') return v ? 'X' : '';
+      const v = r[f]; if (f === 'data') return isoToIt(v); if (f === 'piatti') return nomeTPF(v) ? nomeTPF(v)[0] : '';
       return typeof v === 'number' ? (f === 'mese' || f === 'anno' || f === 'n' || f === 'forme' || f === 'stag' || f === 'pezzi' ? v : Math.round(v * 1000) / 1000) : (v ?? '');
     })));
     return { nome: LAV[k].xls, righe, grassetto: [0], interi: cols.map(([f], i) => f === 'anno' ? i : -1).filter(i => i >= 0), larghezze: cols.map(([f]) => f === 'marchio' ? 32 : f === 'data' ? 12 : 11) };
