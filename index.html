@@ -384,9 +384,11 @@ function normalizza(t, raw) {
     default: return s;
   }
 }
+const fmtForme = n => String(Math.round(n * 1000) / 1000).replace('.', ',');
 function mostra(t, v) {
   if (vuoto(v)) return '';
   if (t === 'kg') return typeof v === 'number' ? fmtKg(v) : v;
+  if (t === 'int') return typeof v === 'number' ? fmtForme(v) : String(v);        // forme anche con decimali: 2,5
   if (t === 'tpf') return v === true ? 'P' : String(v);          // vecchie giornate: solo "piatti" = P
   return String(v);
 }
@@ -620,7 +622,6 @@ function controllaRiga(key, righe, i) {
   ['forme', 'peso', 'pesoOrig', 'stag', 'pezzi', 'pesoPF', 'sfridi', 'cat3'].forEach(k => {
     if (!vuoto(r[k]) && (!n(r[k]) || r[k] < 0)) E[k] = 'Numero non valido';
   });
-  if (!vuoto(r.forme) && n(r.forme) && !Number.isInteger(r.forme)) E.forme = 'Il numero di forme deve essere intero';
   if (!vuoto(r.mese) && !(n(r.mese) && Number.isInteger(r.mese) && r.mese >= 1 && r.mese <= 12)) E.mese = 'Mese da 1 a 12';
   if (!vuoto(r.anno) && !(n(r.anno) && r.anno >= 2000 && r.anno <= 2099)) E.anno = 'Anno: scrivi 2 cifre (24 → 2024)';
   const parole = L.tipo === 'A' ? PAROLE_LOTTO : ['RESIDUO', 'INTERNO'];
@@ -1336,7 +1337,7 @@ function aggiornaTotaliFoot() {                      // totali in fondo: se la r
   sh.querySelectorAll('tfoot td[data-tot]').forEach(td => {
     const k = td.dataset.tot;
     if (k === 'rim') { const s = rr.reduce((a, r) => a + (rimanente(key, r) || 0), 0); td.textContent = fmtKg2(s); }
-    else if (k === 'forme') td.textContent = sommaCol(rr, k) || '';
+    else if (k === 'forme') td.textContent = sommaCol(rr, k) ? fmtForme(sommaCol(rr, k)) : '';
     else td.textContent = fmtKg2(sommaCol(rr, k));
   });
   const l = sh.querySelector('tfoot td.lbl'); if (l) { l.textContent = q ? 'Tot.*' : 'Tot.'; l.title = q ? 'La ricerca è attiva: i totali sono solo delle righe visualizzate' : ''; }
@@ -1553,7 +1554,7 @@ function cellaRiep(f, v) {
   if (f === 'data') return isoToIt(v);
   if (f === 'piatti') return nomeTPF(v) ? nomeTPF(v)[0] : '';
   if (KG_COLS.has(f)) return v === '' || v == null ? '' : (f === 'media' ? Number(v).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : fmtKg2(v));
-  return v == null ? '' : String(v);
+  return v == null ? '' : f === 'forme' && typeof v === 'number' ? fmtForme(v) : String(v);
 }
 async function renderRiepilogo() {
   const v = $('v-riepilogo');
@@ -1618,7 +1619,7 @@ function disegnaCerca() {
     const tot = f => rows.reduce((s, r) => s + (typeof r[f] === 'number' ? r[f] : 0), 0);
     return `<div class="panel" style="padding:0"><h3 style="padding:10px 14px;margin:0">${LAV[k].nome} <span style="font-weight:400;opacity:.7">· ${rows.length} ${rows.length === 1 ? 'riga' : 'righe'}</span></h3>` + (rows.length
       ? `<div class="list-wrap"><table class="list" style="width:100%"><thead><tr>${cols.map(([f, l]) => `<th class="${R(f)}">${l}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${cols.map(([f]) => `<td class="${R(f)}">${esc(cellaRiep(f, r[f]))}</td>`).join('')}</tr>`).join('')}</tbody>
-        <tfoot><tr>${cols.map(([f], j) => `<td class="r">${j === 0 ? 'Totale' : (KG_COLS.has(f) && f !== 'media') ? fmtKg2(tot(f)) : f === 'forme' ? tot(f) : ''}</td>`).join('')}</tr></tfoot></table></div>`
+        <tfoot><tr>${cols.map(([f], j) => `<td class="r">${j === 0 ? 'Totale' : (KG_COLS.has(f) && f !== 'media') ? fmtKg2(tot(f)) : f === 'forme' ? fmtForme(tot(f)) : ''}</td>`).join('')}</tr></tfoot></table></div>`
       : '<div class="empty" style="padding:6px 14px 12px">Nessuna riga</div>') + '</div>';
   };
   box.innerHTML = riass + ris.map(tab).join('');
@@ -1674,7 +1675,7 @@ function disegnaRigheRiep() {
   const icona = f => RIEP.filtri[f] ? '<span class="fil on" title="Filtro attivo">&#x25BC;</span>' : RIEP.ord && RIEP.ord.f === f ? `<span class="fil on">${RIEP.ord.dir > 0 ? '&#x25B2;' : '&#x25BC;'}</span>` : '<span class="fil">&#x25BE;</span>';
   $('r-tab').innerHTML = `<div class="list-wrap"><table class="list" style="width:100%"><thead><tr>${cols.map(([f, l]) => `<th class="thf ${KG_COLS.has(f) || f === 'forme' ? 'r' : ''}${RIEP.filtri[f] ? ' attivo' : ''}" data-col="${f}">${l} ${icona(f)}</th>`).join('')}</tr></thead>
     <tbody>${rows.length ? rows.map(r => `<tr>${cols.map(([f]) => `<td class="${KG_COLS.has(f) || f === 'forme' ? 'r' : ''}${f === 'rim' && r.rim < -0.0001 ? ' neg' : ''}">${esc(cellaRiep(f, r[f]))}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${cols.length}" class="empty">Nessuna riga con questi filtri.</td></tr>`}</tbody>
-    <tfoot><tr>${cols.map(([f], j) => `<td class="r">${j === 0 ? 'Totale' : (KG_COLS.has(f) && f !== 'media') ? fmtKg2(tot(f)) : f === 'forme' ? tot(f) : ''}</td>`).join('')}</tr></tfoot></table></div>`;
+    <tfoot><tr>${cols.map(([f], j) => `<td class="r">${j === 0 ? 'Totale' : (KG_COLS.has(f) && f !== 'media') ? fmtKg2(tot(f)) : f === 'forme' ? fmtForme(tot(f)) : ''}</td>`).join('')}</tr></tfoot></table></div>`;
   $('r-tab').querySelector('thead').onclick = e => { const th = e.target.closest('th[data-col]'); if (th) apriFiltro(th); };
 }
 function apriFiltro(th) {
@@ -1785,13 +1786,13 @@ const colNum = c => c.split('').reduce((s, ch) => s * 26 + ch.charCodeAt(0) - 64
 function esportaGiornaliero(iso, dati) {
   dati = completaRighe(JSON.parse(JSON.stringify(dati)));
   const files = Object.assign({}, MODELLO);
-  KEYS.forEach(k => { files[LAV[k].sheet] = compilaFoglio(k, dati[k], iso); });
+  KEYS.forEach(k => { files[LAV[k].sheet] = compilaFoglio(k, dati[k], iso, files); });
   // schede aggiuntive: nuovi fogli identici al modello (GRATTUGIATO (2), SCAGLIE (2)…) in coda al file
   const extra = chiavi(dati).filter(k => LAV[k].base);
   extra.forEach((k, j) => {
     const nf = 9 + j, path = 'xl/worksheets/sheet' + nf + '.xml';
     const guid = new Map();   // identificativi delle regole di formattazione condizionale: nuovi per il foglio copiato
-    files[path] = compilaFoglio(k, dati[k], iso).replace(/\{[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\}/g, g => { if (!guid.has(g)) guid.set(g, '{' + crypto.randomUUID().toUpperCase() + '}'); return guid.get(g); });
+    files[path] = compilaFoglio(k, dati[k], iso, files).replace(/\{[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\}/g, g => { if (!guid.has(g)) guid.set(g, '{' + crypto.randomUUID().toUpperCase() + '}'); return guid.get(g); });
     files['[Content_Types].xml'] = files['[Content_Types].xml'].replace('</Types>', `<Override PartName="/${path}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`);
     files['xl/_rels/workbook.xml.rels'] = files['xl/_rels/workbook.xml.rels'].replace('</Relationships>', `<Relationship Id="rId${20 + j}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${nf}.xml"/></Relationships>`);
   });
@@ -1888,7 +1889,7 @@ function leggiRighe(xml) {
   }
   return m;
 }
-function compilaFoglio(k, D, iso) {
+function compilaFoglio(k, D, iso, files) {
   const L = LAV[k]; let xml = MODELLO[L.sheet];
   const rows = leggiRighe(xml), n = nRigheExcel(k, D), primo = 9, ultimoTpl = 8 + L.tpl, ultimo = 8 + n;
   const out = [];
@@ -1912,7 +1913,7 @@ function compilaFoglio(k, D, iso) {
   const base2 = rows[primo + 1] || rows[primo];
   for (let i = 0; i < n; i++) {
     const r = primo + i, R = (i < L.tpl ? rows[r] : base2), val = valoriExcel(k, D.righe[i] || {}, iso);
-    const celle = R.celle.map(c => c.col === 'A' ? `<c r="A${r}"${c.s ? ` s="${c.s}"` : ''}><v>${i + 1}</v></c>` : cellaXml(c.col + r, c.s, val[c.col]));
+    const celle = R.celle.map(c => c.col === 'A' ? `<c r="A${r}"${c.s ? ` s="${c.s}"` : ''}><v>${i + 1}</v></c>` : cellaXml(c.col + r, c.col === 'F' && val.F && !Number.isInteger(val.F.n) && files && c.s != null ? xfDecimali(files, +c.s) : c.s, val[c.col]));
     out.push(`<row r="${r}"${R.attrs}>${celle.join('')}</row>`);
   }
   // riga dei totali (solo grattugiato, scaglie, cubetti)
@@ -2016,6 +2017,21 @@ function xfIntero(files, id) {            // copia lo stile della cella con form
   const nuovo = xfs[id].replace(/numFmtId="\d+"/, 'numFmtId="1"').replace(/\sapplyNumberFormat="\d"/, '').replace(/^<xf /, '<xf applyNumberFormat="1" ');
   files['xl/styles.xml'] = st.replace(m[0], `<cellXfs count="${xfs.length + 1}">${m[2]}${nuovo}</cellXfs>`);
   return (ST[id] = xfs.length);
+}
+function xfDecimali(files, id) {          // numero forme con decimali (2,5): copia lo stile con formato #,##0.0##
+  const ST = XF_INT.get(files) || XF_INT.set(files, {}).get(files), key = 'd' + id;
+  if (ST[key] != null) return ST[key];
+  let st = files['xl/styles.xml'];
+  if (!/<numFmt numFmtId="399"/.test(st)) {
+    st = /<numFmts count="(\d+)">/.test(st)
+      ? st.replace(/<numFmts count="(\d+)">/, (m, n) => `<numFmts count="${+n + 1}"><numFmt numFmtId="399" formatCode="#,##0.0##"/>`)
+      : st.replace(/(<styleSheet[^>]*>)/, '$1<numFmts count="1"><numFmt numFmtId="399" formatCode="#,##0.0##"/></numFmts>');
+  }
+  const m = st.match(/<cellXfs count="(\d+)">([\s\S]*?)<\/cellXfs>/); if (!m) return id;
+  const xfs = m[2].match(/<xf [^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g) || []; if (!xfs[id]) return id;
+  const nuovo = xfs[id].replace(/numFmtId="\d+"/, 'numFmtId="399"').replace(/\sapplyNumberFormat="\d"/, '').replace(/^<xf /, '<xf applyNumberFormat="1" ');
+  files['xl/styles.xml'] = st.replace(m[0], `<cellXfs count="${xfs.length + 1}">${m[2]}${nuovo}</cellXfs>`);
+  return (ST[key] = xfs.length);
 }
 function compilaFoglioRiep(xml, vals, files) {
   const rows = leggiRighe(xml), primo = 11, n = Math.max(vals.length, 20), ultimo = primo + n - 1, out = [];
